@@ -24,19 +24,34 @@ The chart starts at the last full charge. The solid line left of "now" and the d
 
 ## Install
 
+For Ubuntu, Debian, Linux Mint and other Debian-based distributions.
+
+Download [batmon_all.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon_all.deb) and open it, or install it from a terminal:
+
 ```bash
-git clone https://github.com/Aleksandr-Kai/batmon.git
-./batmon/install.sh
+sudo apt install ./batmon_all.deb
 ```
 
-Then open **Batmon** from the applications menu. The downloaded folder is no longer needed.
+Then open **Batmon** from the applications menu. Dependencies are installed automatically.
 
-If something is missing, the script prints the command to install it.
-
-To update, download again and rerun the script. To remove:
+To remove:
 
 ```bash
-./batmon/install.sh --uninstall
+sudo apt remove batmon
+```
+
+## Development
+
+Run from a source checkout:
+
+```bash
+PYTHONPATH=src python3 -m batmon
+```
+
+Build the package into `dist/`:
+
+```bash
+packaging/build-deb.sh 0.1.0
 ```
 
 ## Where data is stored
