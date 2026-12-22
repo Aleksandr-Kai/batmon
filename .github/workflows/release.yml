@@ -33,7 +33,8 @@ jobs:
           upload-artifact: false
       - name: Check that the app imports inside the sandbox
         run: |
-          flatpak-builder --run flatpak_app packaging/flatpak/dev.batmon.Batmon.yml \
+          dbus-uuidgen --ensure=/etc/machine-id
+          flatpak-builder --disable-rofiles-fuse --run flatpak_app packaging/flatpak/dev.batmon.Batmon.yml \
             env PYTHONPATH=/app/lib/batmon python3 -c \
             'import gi; gi.require_foreign("cairo"); import batmon.app; print("import ok")'
       - uses: actions/upload-artifact@v4
