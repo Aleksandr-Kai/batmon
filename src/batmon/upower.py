@@ -105,6 +105,9 @@ class UPowerClient:
             time_to_full=self._proxy.get_cached_property("TimeToFull").unpack(),
         )
 
+    def poll_energy_rate(self) -> float:
+        return self._proxy.get_cached_property("EnergyRate").unpack()
+
     def poll_health(self) -> Health | None:
         if self._battery_proxy is None:
             return None
@@ -117,15 +120,35 @@ class UPowerClient:
             ).unpack(),
         )
 
-    def seed_history(self, timespan_s: int, resolution: int = 10) -> list[Sample]:
-        """Best-effort backfill from upowerd's own (short, RAM-only) buffer.
+    def seed_history(self, timespan_s: int, resolution: int = 1000) -> list[Sample]:
+        """Best-effort backfill from upowerd's persisted history
+        (/var/lib/upower/history-charge-*.dat, root-owned system store).
+
+        Must go through the real battery device, not DisplayDevice --
+        DisplayDevice is a synthetic aggregate and doesn't implement
+        GetHistory at all (confirmed: it raises "device does not support
+        getting history"). This was silently swallowed by the except clause
+        below for a while, so seed_history() always returned [] and every
+        app restart lost anything upowerd itself had recorded while the app
+        wasn't running (e.g. a charge that happened during system suspend).
+
+        resolution is the point *count* upowerd caps the response to, not a
+        time interval -- it was left at upowerd's own default of 10 for a
+        while, which for a 48h timespan spreads points hours apart. The
+        chart dashes any segment over its gap threshold to mark real holes
+        in the data (e.g. suspend), so those coarse-but-legitimate points
+        rendered as one long dashed line covering nearly the whole backfilled
+        history instead of just true gaps. 1000 points over 48h keeps normal
+        spacing well under that threshold.
 
         resolution must never be 0 -- upowerd 0.99.17 divides by it and
         crashes with SIGFPE (confirmed on this machine).
         """
         assert resolution > 0, "resolution=0 crashes upowerd (SIGFPE)"
+        if self._battery_proxy is None:
+            return []
         try:
-            result = self._proxy.call_sync(
+            result = self._battery_proxy.call_sync(
                 "GetHistory",
                 GLib.Variant("(suu)", ("charge", timespan_s, resolution)),
                 Gio.DBusCallFlags.NONE,
@@ -140,5 +163,5 @@ class UPowerClient:
             Sample(ts=int(ts), percentage=float(pct), state=int(state),
                    time_to_empty=0, time_to_full=0)
             for ts, pct, state in points
-            if ts > 0
+            if ts > 0 and not (pct <= 0 and int(state) == STATE_UNKNOWN)
         ]

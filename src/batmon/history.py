@@ -1,10 +1,16 @@
 """Durable, on-disk battery history.
 
-upowerd only keeps a small in-memory buffer that resets whenever the daemon
-restarts (confirmed empirically: no ~/.cache/upower file on this machine, and
-the buffer covered well under an hour). "Since last full charge" needs to
-survive app restarts and hours/days of uptime, so we keep our own SQLite log
-instead of relying on upowerd for anything but a best-effort seed.
+upowerd does persist its own history (/var/lib/upower/history-charge-*.dat,
+root-owned) -- an earlier investigation here wrongly concluded it was
+RAM-only, from checking the wrong path (~/.cache/upower, which doesn't
+exist) and a too-short test window. upower.seed_history() reads that store
+correctly (via the real battery device, not DisplayDevice) and backfills it
+here on startup, so "since last full charge" survives gaps like an overnight
+suspend even though this app's own polling was frozen for the duration. We
+still keep our own SQLite log rather than depending on upowerd directly:
+it's a good backfill source at startup, but this app's own continuous
+polling is finer-grained and doesn't depend on upowerd's own
+retention/decimation policy.
 """
 
 from __future__ import annotations
@@ -12,10 +18,15 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from .upower import Sample
+from .upower import STATE_FULLY_CHARGED, Sample
 
 DB_PATH = Path.home() / ".local" / "share" / "batmon" / "history.sqlite3"
 
+# Percentage alone isn't a reliable "full" signal: hardware with a charge
+# threshold set (e.g. ThinkPads capped at 80-99% to reduce wear) reports
+# UPower's STATE_FULLY_CHARGED well below 100%, so that state is treated as
+# authoritative and the percentage check only catches devices that don't
+# report the state at all.
 FULL_CHARGE_THRESHOLD = 100.0
 
 
@@ -48,12 +59,16 @@ class History:
         )
         self._conn.commit()
 
-    def since_last_full_charge(self) -> list[Sample]:
+    def last_full_charge_ts(self) -> int:
         row = self._conn.execute(
-            "SELECT ts FROM samples WHERE percentage >= ? ORDER BY ts DESC LIMIT 1",
-            (FULL_CHARGE_THRESHOLD,),
+            "SELECT ts FROM samples WHERE percentage >= ? OR state = ? "
+            "ORDER BY ts DESC LIMIT 1",
+            (FULL_CHARGE_THRESHOLD, STATE_FULLY_CHARGED),
         ).fetchone()
-        start_ts = row[0] if row else 0
+        return row[0] if row else 0
+
+    def since_last_full_charge(self) -> list[Sample]:
+        start_ts = self.last_full_charge_ts()
 
         rows = self._conn.execute(
             "SELECT ts, percentage, state FROM samples WHERE ts >= ? ORDER BY ts ASC",

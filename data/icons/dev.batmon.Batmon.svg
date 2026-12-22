@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ee08a"/>
+      <stop offset="1" stop-color="#1fa866"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+
+  <!-- battery body -->
+  <rect x="30" y="40" width="58" height="48" rx="8" fill="#ffffff" fill-opacity="0.95"/>
+  <rect x="90" y="54" width="9" height="20" rx="3" fill="#ffffff" fill-opacity="0.95"/>
+
+  <!-- charge level history line inside the battery -->
+  <polyline points="36,72 46,60 54,68 64,50 74,62 82,54"
+            fill="none" stroke="#1fa866" stroke-width="4"
+            stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- lightning bolt accent -->
+  <path d="M60 40 L48 66 L59 66 L54 88 L78 58 L65 58 Z"
+        fill="#ffd23f" stroke="#1fa866" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>

@@ -8,6 +8,7 @@ dependency GTK4 itself.
 from __future__ import annotations
 
 import math
+import time
 
 import gi
 
@@ -15,9 +16,9 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 
 from .upower import Sample
-from .util import format_duration
 
 LINE_COLOR = (0.35, 0.75, 0.45)
+GAP_COLOR = (0.55, 0.55, 0.55)
 GRID_COLOR = (1.0, 1.0, 1.0, 0.12)
 BG_COLOR = (0.12, 0.12, 0.14)
 TEXT_COLOR = (1.0, 1.0, 1.0, 0.55)
@@ -25,6 +26,13 @@ MARGIN_LEFT = 40
 MARGIN_RIGHT = 12
 MARGIN_TOP = 12
 MARGIN_BOTTOM = 28
+# A connecting segment longer than this is a straight-line guess across a
+# real hole in the data (no sample at all, from any source, in between) --
+# not measured. Drawn gray instead of the normal line color, so it doesn't
+# look like an equally-trustworthy measured slope. Dashing is reserved for
+# the future projection alone, so the two different meanings (unmeasured
+# stretch of the past vs. guessed future) don't share one visual language.
+GAP_DASH_THRESHOLD_S = 600
 
 
 class Chart(Gtk.DrawingArea):
@@ -32,15 +40,22 @@ class Chart(Gtk.DrawingArea):
         super().__init__()
         self._samples: list[Sample] = []
         self._projection: tuple[int, float] | None = None
+        self._show_points = False
         self.set_draw_func(self._on_draw)
         self.set_content_width(640)
         self.set_content_height(320)
         self.set_hexpand(True)
         self.set_vexpand(True)
 
-    def update(self, samples: list[Sample], projection: tuple[int, float] | None) -> None:
+    def update(
+        self,
+        samples: list[Sample],
+        projection: tuple[int, float] | None,
+        show_points: bool = False,
+    ) -> None:
         self._samples = samples
         self._projection = projection
+        self._show_points = show_points
         self.queue_draw()
 
     def _on_draw(self, _area: Gtk.DrawingArea, cr, width: int, height: int) -> None:
@@ -69,12 +84,19 @@ class Chart(Gtk.DrawingArea):
         self._draw_y_grid(cr, width, height)
         self._draw_x_axis(cr, width, height, x_for, t_start, t_now, t_end)
 
-        cr.set_source_rgb(*LINE_COLOR)
         cr.set_line_width(2)
-        cr.move_to(x_for(self._samples[0].ts), y_for(self._samples[0].percentage))
-        for s in self._samples[1:]:
+        for prev_s, s in zip(self._samples, self._samples[1:]):
+            is_gap = (s.ts - prev_s.ts) > GAP_DASH_THRESHOLD_S
+            cr.set_source_rgb(*(GAP_COLOR if is_gap else LINE_COLOR))
+            cr.move_to(x_for(prev_s.ts), y_for(prev_s.percentage))
             cr.line_to(x_for(s.ts), y_for(s.percentage))
-        cr.stroke()
+            cr.stroke()
+
+        if self._show_points:
+            for s in self._samples:
+                cr.set_source_rgb(*LINE_COLOR)
+                cr.arc(x_for(s.ts), y_for(s.percentage), 2, 0, 2 * math.pi)
+                cr.fill()
 
         if self._projection:
             proj_ts, proj_pct = self._projection
@@ -120,7 +142,7 @@ class Chart(Gtk.DrawingArea):
             cr.line_to(x, baseline_y)
             cr.stroke()
 
-            label = "0" if is_now else f"{'-' if offset < 0 else '+'}{format_duration(abs(offset))}"
+            label = time.strftime("%H:%M", time.localtime(t_now + offset))
             extents = cr.text_extents(label)
             label_x = min(max(x - extents.width / 2, 0), width - extents.width)
             cr.set_source_rgba(*TEXT_COLOR)

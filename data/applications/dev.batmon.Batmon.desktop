@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Batmon
+Comment=Battery charge history and health monitor
+Exec=batmon
+Icon=dev.batmon.Batmon
+Terminal=false
+Categories=Utility;
+StartupWMClass=dev.batmon.Batmon

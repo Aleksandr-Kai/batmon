@@ -2,8 +2,8 @@ from dataclasses import replace
 
 from .upower import Sample
 
-SMOOTH_WINDOW = 5
-EMA_ALPHA = 0.25
+# Centered, time-windowed (not sample-count-windowed) moving average.
+SMOOTH_WINDOW_S = 150
 
 
 def format_duration(seconds: int) -> str:
@@ -15,32 +15,35 @@ def format_duration(seconds: int) -> str:
     return f"{minutes}m"
 
 
-def smooth_samples_v1(samples: list[Sample], window: int = SMOOTH_WINDOW) -> list[Sample]:
-    """Trailing moving average over percentage -- flattens the jitter in
-    upowerd's raw readings (e.g. a genuine 42% -> 49% jump within 3 seconds)
-    without touching timestamps or state. Still shows the plateau-then-step
-    shape of the underlying data for a narrow window.
-    """
-    if window <= 1 or len(samples) < 2:
-        return samples
-    out = []
-    for i in range(len(samples)):
-        chunk = samples[max(0, i - window + 1) : i + 1]
-        avg_pct = sum(s.percentage for s in chunk) / len(chunk)
-        out.append(replace(samples[i], percentage=avg_pct))
-    return out
+def smooth_samples(samples: list[Sample], window_s: int = SMOOTH_WINDOW_S) -> list[Sample]:
+    """Centered moving average over percentage, windowed by elapsed time
+    rather than a fixed point count.
 
-
-def smooth_samples_v2(samples: list[Sample], alpha: float = EMA_ALPHA) -> list[Sample]:
-    """Exponential moving average -- a continuous recursive filter rather
-    than a fixed-size window, so it doesn't reproduce the input's plateaus;
-    it just curves smoothly toward each new reading.
+    A count-based window (e.g. "average the last 5 samples") breaks down
+    when sample density varies -- this app's data mixes sparse upowerd seed
+    points (minutes apart) with dense live polling (~15-30s apart), so a
+    fixed-count window spans wildly different real time ranges depending on
+    where it lands, and can drag the average noticeably off the true trend
+    (observed: it pulled the line up-and-right by several percent instead of
+    just smoothing local jitter). Windowing by elapsed time instead keeps the
+    average anchored to what was actually happening physically nearby in
+    time, so it only erases short-timescale jitter and stays close to the
+    real trend everywhere else.
     """
     if len(samples) < 2:
         return samples
-    out = [samples[0]]
-    ema = samples[0].percentage
-    for s in samples[1:]:
-        ema = alpha * s.percentage + (1 - alpha) * ema
-        out.append(replace(s, percentage=ema))
+    half = window_s / 2
+    n = len(samples)
+    lo = hi = 0
+    out = []
+    for i in range(n):
+        while samples[i].ts - samples[lo].ts > half:
+            lo += 1
+        if hi < i:
+            hi = i
+        while hi + 1 < n and samples[hi + 1].ts - samples[i].ts <= half:
+            hi += 1
+        chunk = samples[lo : hi + 1]
+        avg_pct = sum(s.percentage for s in chunk) / len(chunk)
+        out.append(replace(samples[i], percentage=avg_pct))
     return out

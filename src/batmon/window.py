@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import datetime
 import time
+from pathlib import Path
 
 import gi
 
@@ -16,12 +18,14 @@ from .upower import (
     Sample,
     UPowerClient,
 )
-from .util import format_duration, smooth_samples_v1, smooth_samples_v2
-
-SMOOTH_MODES = ("off", "v1", "v2")
+from .util import format_duration, smooth_samples
 
 POLL_INTERVAL_S = 30
-SEED_TIMESPAN_S = 6 * 3600
+# upowerd's own persisted history goes back well beyond a session (confirmed:
+# its /var/lib/upower/history-charge-*.dat had ~21h on this machine) -- widened
+# from the original 6h now that seed_history() is actually reading it (see
+# upower.py), so a normal overnight gap gets backfilled instead of missed.
+SEED_TIMESPAN_S = 48 * 3600
 # g-properties-changed can fire several times within a second or two as
 # upowerd's raw readings jitter (observed: Percentage jumping 42% -> 49%
 # 3 seconds apart, State flickering charging/discharging/charging). Recording
@@ -29,6 +33,11 @@ SEED_TIMESPAN_S = 6 * 3600
 # so history-recording is throttled while the status label still updates
 # instantly on every signal.
 MIN_RECORD_INTERVAL_S = 5
+
+# Every raw poll, unthrottled and unsmoothed, straight from UPower -- for
+# diagnosing data-pipeline issues (gaps, jitter, missed transitions) without
+# the throttling/smoothing the main DB and chart apply.
+RAW_LOG_PATH = Path.home() / ".local" / "share" / "batmon" / "raw_poll.log"
 
 STATE_LABELS = {
     0: "unknown",
@@ -73,23 +82,18 @@ class BatmonWindow(Gtk.ApplicationWindow):
         self._health_label.add_css_class("dim-label")
         box.append(self._health_label)
 
-        smooth_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self._smooth_off = Gtk.CheckButton(label="Off")
-        self._smooth_v1 = Gtk.CheckButton(label="Smooth v1")
-        self._smooth_v1.set_group(self._smooth_off)
-        self._smooth_v2 = Gtk.CheckButton(label="Smooth v2")
-        self._smooth_v2.set_group(self._smooth_off)
-        self._smooth_buttons = {
-            "off": self._smooth_off,
-            "v1": self._smooth_v1,
-            "v2": self._smooth_v2,
-        }
-        saved_mode = self._settings.get("smoothing", "off")
-        self._smooth_buttons.get(saved_mode, self._smooth_off).set_active(True)
-        for mode, btn in self._smooth_buttons.items():
-            btn.connect("toggled", self._on_smooth_toggled, mode)
-            smooth_box.append(btn)
-        box.append(smooth_box)
+        toggle_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        box.append(toggle_box)
+
+        self._smooth_check = Gtk.CheckButton(label="Smooth")
+        self._smooth_check.set_active(bool(self._settings.get("smooth")))
+        self._smooth_check.connect("toggled", self._on_smooth_toggled)
+        toggle_box.append(self._smooth_check)
+
+        self._points_check = Gtk.CheckButton(label="Show points")
+        self._points_check.set_active(bool(self._settings.get("show_points")))
+        self._points_check.connect("toggled", self._on_points_toggled)
+        toggle_box.append(self._points_check)
 
         self._chart = Chart()
         box.append(self._chart)
@@ -126,8 +130,17 @@ class BatmonWindow(Gtk.ApplicationWindow):
             text += f"  ({health.energy_full:.1f}/{health.energy_full_design:.1f} Wh)"
         self._health_label.set_label(text)
 
+    def _log_raw_poll(self, sample: Sample) -> None:
+        energy_rate = self._upower.poll_energy_rate()
+        when = datetime.datetime.fromtimestamp(sample.ts).strftime("%Y-%m-%d %H:%M:%S")
+        line = f"{sample.ts}\t{when}\t{sample.percentage}\t{sample.state}\t{energy_rate}\n"
+        RAW_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with RAW_LOG_PATH.open("a") as f:
+            f.write(line)
+
     def _tick(self, force_record: bool) -> None:
         sample = self._upower.poll()
+        self._log_raw_poll(sample)
         projection = projection_for(sample)
 
         now = time.monotonic()
@@ -148,20 +161,23 @@ class BatmonWindow(Gtk.ApplicationWindow):
             start = s.ts
         return start
 
-    def _on_smooth_toggled(self, btn: Gtk.CheckButton, mode: str) -> None:
-        if btn.get_active():
-            self._settings["smoothing"] = mode
-            save_settings(self._settings)
+    def _on_smooth_toggled(self, btn: Gtk.CheckButton) -> None:
+        self._settings["smooth"] = btn.get_active()
+        save_settings(self._settings)
+        self._refresh_chart()
+
+    def _on_points_toggled(self, btn: Gtk.CheckButton) -> None:
+        self._settings["show_points"] = btn.get_active()
+        save_settings(self._settings)
         self._refresh_chart()
 
     def _refresh_chart(self) -> None:
-        if self._smooth_v1.get_active():
-            samples = smooth_samples_v1(self._last_samples)
-        elif self._smooth_v2.get_active():
-            samples = smooth_samples_v2(self._last_samples)
-        else:
-            samples = self._last_samples
-        self._chart.update(samples, self._last_projection)
+        samples = (
+            smooth_samples(self._last_samples)
+            if self._smooth_check.get_active()
+            else self._last_samples
+        )
+        self._chart.update(samples, self._last_projection, self._points_check.get_active())
 
     def _update_status(self, sample: Sample, projection: tuple[int, float] | None) -> None:
         status = f"{sample.percentage:.0f}%  ·  {STATE_LABELS.get(sample.state, '?')}"
