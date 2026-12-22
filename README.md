@@ -26,10 +26,10 @@ The chart starts at the last full charge. The solid line left of "now" and the d
 
 For Ubuntu, Debian, Linux Mint and other Debian-based distributions.
 
-Download [batmon_all.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon_all.deb) and open it, or install it from a terminal:
+Download [batmon.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.deb) and open it, or install it from a terminal:
 
 ```bash
-sudo apt install ./batmon_all.deb
+sudo apt install ./batmon.deb
 ```
 
 Then open **Batmon** from the applications menu. Dependencies are installed automatically.

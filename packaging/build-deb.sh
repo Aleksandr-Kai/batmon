@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build dist/batmon_all.deb. Usage: packaging/build-deb.sh VERSION
+# Build dist/batmon.deb. Usage: packaging/build-deb.sh VERSION
 set -eu
 
 version=${1:?usage: build-deb.sh VERSION}
@@ -36,4 +36,4 @@ Description: Battery charge history and health monitor
 CONTROL
 
 mkdir -p "$root/dist"
-dpkg-deb --root-owner-group --build "$pkg" "$root/dist/batmon_all.deb"
+dpkg-deb --root-owner-group --build "$pkg" "$root/dist/batmon.deb"
