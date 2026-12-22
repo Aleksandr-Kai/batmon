@@ -1,0 +1,26 @@
+app-id: dev.batmon.Batmon
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: batmon
+
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Battery data comes from UPower on the system bus.
+  - --system-talk-name=org.freedesktop.UPower
+
+modules:
+  - name: batmon
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/lib/batmon/batmon src/batmon/*.py
+      - install -Dm644 -t /app/share/applications data/applications/dev.batmon.Batmon.desktop
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/apps data/icons/dev.batmon.Batmon.svg
+      - printf '#!/bin/sh\nPYTHONPATH=/app/lib/batmon exec python3 -m batmon "$@"\n' > batmon.sh
+      - install -Dm755 batmon.sh /app/bin/batmon
+    sources:
+      - type: dir
+        path: ../..

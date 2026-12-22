@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import datetime
 import time
-from pathlib import Path
 
 import gi
 
@@ -11,6 +10,7 @@ from gi.repository import Gtk, GLib
 
 from .chart import Chart
 from .history import History
+from .paths import DATA_DIR
 from .settings import load_settings, save_settings
 from .upower import (
     STATE_CHARGING,
@@ -37,7 +37,7 @@ MIN_RECORD_INTERVAL_S = 5
 # Every raw poll, unthrottled and unsmoothed, straight from UPower -- for
 # diagnosing data-pipeline issues (gaps, jitter, missed transitions) without
 # the throttling/smoothing the main DB and chart apply.
-RAW_LOG_PATH = Path.home() / ".local" / "share" / "batmon" / "raw_poll.log"
+RAW_LOG_PATH = DATA_DIR / "raw_poll.log"
 
 STATE_LABELS = {
     0: "unknown",

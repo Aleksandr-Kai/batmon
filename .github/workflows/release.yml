@@ -1,0 +1,61 @@
+name: Build packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          packaging/build-deb.sh "$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/batmon.deb
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/dev.batmon.Batmon.yml
+          bundle: batmon.flatpak
+          upload-artifact: false
+      - name: Check that the app imports inside the sandbox
+        run: |
+          flatpak-builder --run flatpak_app packaging/flatpak/dev.batmon.Batmon.yml \
+            env PYTHONPATH=/app/lib/batmon python3 -c \
+            'import gi; gi.require_foreign("cairo"); import batmon.app; print("import ok")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: batmon.flatpak
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [deb, flatpak]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n' \
+            '- Debian, Ubuntu, Mint: `sudo apt install ./batmon.deb`' \
+            '- Any distribution with Flatpak: `flatpak install --user ./batmon.flatpak`' > notes.md
+          gh release create "$GITHUB_REF_NAME" batmon.deb batmon.flatpak \
+            --repo "$GITHUB_REPOSITORY" --title "Batmon ${GITHUB_REF_NAME#v}" --notes-file notes.md

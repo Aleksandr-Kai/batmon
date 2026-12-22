@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
-SETTINGS_PATH = Path.home() / ".config" / "batmon" / "settings.json"
+from .paths import CONFIG_DIR
+
+SETTINGS_PATH = CONFIG_DIR / "settings.json"
 
 
 def load_settings() -> dict:

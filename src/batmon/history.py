@@ -18,9 +18,10 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from .paths import DATA_DIR
 from .upower import STATE_FULLY_CHARGED, Sample
 
-DB_PATH = Path.home() / ".local" / "share" / "batmon" / "history.sqlite3"
+DB_PATH = DATA_DIR / "history.sqlite3"
 
 # Percentage alone isn't a reliable "full" signal: hardware with a charge
 # threshold set (e.g. ThinkPads capped at 80-99% to reduce wear) reports
