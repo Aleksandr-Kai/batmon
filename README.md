@@ -1,38 +1,36 @@
 # Batmon
 
-Монитор батареи для Linux на GTK4: понятный график разряда и заряда.
+A GTK4 battery monitor for Linux with a clear discharge and charge chart.
 
-![Окно Batmon: график разряда с прогнозом](docs/screenshot.png)
+![Batmon window: discharge chart with forecast](docs/screenshot.png)
 
-## Зачем он нужен
+## Why it exists
 
-Главная идея, ради которой всё создавалось: **видеть весь процесс разряда или заряда на одной шкале времени** — сколько уже прошло с начала и сколько ещё осталось по прогнозу.
+The main idea, and the reason it was built: **see the whole discharge or charge on a single timeline** — how much time has passed since the start and how much is predicted to remain.
 
-- Сплошная линия — то, что уже произошло.
-- Пунктир — прогноз до 0% при разряде или до 100% при заряде.
-- Точка на стыке и вертикальная черта — «сейчас».
-- В заголовке те же сведения цифрами: `until empty: 1h 51m · on battery: 43m`.
+- The solid line is what has already happened.
+- The dashed line is the forecast: down to 0% when discharging, up to 100% when charging.
+- The dot and the vertical line where they meet mark "now".
+- The header gives the same in numbers: `until empty: 1h 51m · on battery: 43m`.
 
-График начинается с последнего полного заряда. Длина линии слева от «сейчас» и пунктира справа наглядно показывает, какая часть пути пройдена.
+The chart starts at the last full charge. The solid line left of "now" and the dashed line to the right show at a glance how far along you are.
 
-## Что ещё есть
+## Other features
 
-- Зелёным — участки с измерениями, серым — разрывы в данных длиннее 10 минут (например, сон).
-- История переживает перезапуск приложения: она хранится в SQLite и дополняется из истории UPower.
-- Число циклов и здоровье батареи (текущая и заводская ёмкость).
-- Сглаживание графика (**Smooth**) и показ точек измерений (**Show points**).
+- Green segments are measured; gray ones are gaps in the data longer than 10 minutes (suspend, for example).
+- History survives app restarts: it is stored in SQLite and backfilled from UPower's own history.
+- Charge cycle count and battery health (current vs. design capacity).
+- Optional line smoothing (**Smooth**) and measurement points (**Show points**).
 
-Интерфейс приложения на английском.
+## Requirements
 
-## Требования
-
-Linux с UPower, Python 3.10+, GTK4 и PyGObject. На Ubuntu, Debian и Linux Mint:
+Linux with UPower, Python 3.10+, GTK4 and PyGObject. On Ubuntu, Debian and Linux Mint:
 
 ```bash
 sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 upower
 ```
 
-## Запуск
+## Run
 
 ```bash
 git clone https://github.com/Aleksandr-Kai/batmon.git
@@ -40,9 +38,9 @@ cd batmon
 PYTHONPATH=src python3 -m batmon
 ```
 
-## Добавить в меню приложений
+## Add to the applications menu
 
-Выполняется из папки проекта. Папку после этого не перемещайте: запуск идёт из исходников.
+Run this from the project folder. Do not move the folder afterwards: the app runs from the sources.
 
 ```bash
 mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
@@ -52,10 +50,10 @@ sed "s|^Exec=.*|Exec=$HOME/.local/bin/batmon|" data/applications/dev.batmon.Batm
 cp data/icons/dev.batmon.Batmon.svg ~/.local/share/icons/hicolor/scalable/apps/
 ```
 
-## Где лежат данные
+## Where data is stored
 
-| Файл | Содержимое |
+| File | Contents |
 | --- | --- |
-| `~/.local/share/batmon/history.sqlite3` | история заряда |
-| `~/.local/share/batmon/raw_poll.log` | отладочный лог всех опросов (растёт без ограничений) |
-| `~/.config/batmon/settings.json` | настройки |
+| `~/.local/share/batmon/history.sqlite3` | charge history |
+| `~/.local/share/batmon/raw_poll.log` | debug log of every poll (grows without limit) |
+| `~/.config/batmon/settings.json` | settings |
