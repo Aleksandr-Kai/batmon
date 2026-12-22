@@ -22,32 +22,21 @@ The chart starts at the last full charge. The solid line left of "now" and the d
 - Charge cycle count and battery health (current vs. design capacity).
 - Optional line smoothing (**Smooth**) and measurement points (**Show points**).
 
-## Requirements
-
-Linux with UPower, Python 3.10+, GTK4 and PyGObject. On Ubuntu, Debian and Linux Mint:
-
-```bash
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 upower
-```
-
-## Run
+## Install
 
 ```bash
 git clone https://github.com/Aleksandr-Kai/batmon.git
-cd batmon
-PYTHONPATH=src python3 -m batmon
+./batmon/install.sh
 ```
 
-## Add to the applications menu
+Then open **Batmon** from the applications menu. The downloaded folder is no longer needed.
 
-Run this from the project folder. Do not move the folder afterwards: the app runs from the sources.
+If something is missing, the script prints the command to install it.
+
+To update, download again and rerun the script. To remove:
 
 ```bash
-mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
-printf '#!/bin/sh\nPYTHONPATH="%s/src" exec python3 -m batmon "$@"\n' "$PWD" > ~/.local/bin/batmon
-chmod +x ~/.local/bin/batmon
-sed "s|^Exec=.*|Exec=$HOME/.local/bin/batmon|" data/applications/dev.batmon.Batmon.desktop > ~/.local/share/applications/dev.batmon.Batmon.desktop
-cp data/icons/dev.batmon.Batmon.svg ~/.local/share/icons/hicolor/scalable/apps/
+./batmon/install.sh --uninstall
 ```
 
 ## Where data is stored
