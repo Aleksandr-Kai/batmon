@@ -24,21 +24,27 @@ The chart starts at the last full charge. The solid line left of "now" and the d
 
 ## Install
 
-For Ubuntu, Debian, Linux Mint and other Debian-based distributions.
+### Debian, Ubuntu, Linux Mint
 
-Download [batmon.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.deb) and open it, or install it from a terminal:
+Download [batmon.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.deb), then:
 
 ```bash
 sudo apt install ./batmon.deb
 ```
 
-Then open **Batmon** from the applications menu. Dependencies are installed automatically.
+To remove: `sudo apt remove batmon`.
 
-To remove:
+### Any other distribution (Flatpak)
+
+You need [Flatpak](https://flatpak.org/setup/) and UPower. Download [batmon.flatpak](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.flatpak), then:
 
 ```bash
-sudo apt remove batmon
+flatpak install --user ./batmon.flatpak
 ```
+
+The GNOME runtime with Python and GTK is downloaded from Flathub automatically. To remove: `flatpak uninstall dev.batmon.Batmon`.
+
+Then open **Batmon** from the applications menu.
 
 ## Development
 
@@ -51,10 +57,14 @@ PYTHONPATH=src python3 -m batmon
 Build the package into `dist/`:
 
 ```bash
-packaging/build-deb.sh 0.1.0
+packaging/build-deb.sh 0.2.0
 ```
 
+Pushing a `v*` tag builds both packages on GitHub Actions and publishes a release.
+
 ## Where data is stored
+
+The Flatpak version keeps the same files under `~/.var/app/dev.batmon.Batmon/`.
 
 | File | Contents |
 | --- | --- |
