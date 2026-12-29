@@ -24,7 +24,15 @@ The chart starts at the last full charge. The solid line left of "now" and the d
 
 ## Install
 
-### Debian, Ubuntu, Linux Mint
+### Any distribution (Flatpak)
+
+```bash
+curl -fLo /tmp/batmon.flatpak https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.flatpak && flatpak install --user /tmp/batmon.flatpak
+```
+
+You need [Flatpak](https://flatpak.org/setup/) and UPower. The GNOME runtime with Python and GTK is downloaded from Flathub automatically. To remove: `flatpak uninstall dev.batmon.Batmon`.
+
+### Debian, Ubuntu, Linux Mint (.deb)
 
 Download [batmon.deb](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.deb), then:
 
@@ -34,17 +42,7 @@ sudo apt install ./batmon.deb
 
 To remove: `sudo apt remove batmon`.
 
-### Any other distribution (Flatpak)
-
-You need [Flatpak](https://flatpak.org/setup/) and UPower. Download [batmon.flatpak](https://github.com/Aleksandr-Kai/batmon/releases/latest/download/batmon.flatpak), then:
-
-```bash
-flatpak install --user ./batmon.flatpak
-```
-
-The GNOME runtime with Python and GTK is downloaded from Flathub automatically. To remove: `flatpak uninstall dev.batmon.Batmon`.
-
-Then open **Batmon** from the applications menu.
+After installing, open **Batmon** from the applications menu.
 
 ## Development
 
