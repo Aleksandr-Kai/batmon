@@ -16,9 +16,9 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 
 from .upower import Sample
+from .util import GAP_THRESHOLD_S
 
 LINE_COLOR = (0.35, 0.75, 0.45)
-GAP_COLOR = (0.55, 0.55, 0.55)
 GRID_COLOR = (1.0, 1.0, 1.0, 0.12)
 BG_COLOR = (0.12, 0.12, 0.14)
 TEXT_COLOR = (1.0, 1.0, 1.0, 0.55)
@@ -26,13 +26,13 @@ MARGIN_LEFT = 40
 MARGIN_RIGHT = 12
 MARGIN_TOP = 12
 MARGIN_BOTTOM = 28
-# A connecting segment longer than this is a straight-line guess across a
+# A connecting segment longer than GAP_THRESHOLD_S is a straight-line guess across a
 # real hole in the data (no sample at all, from any source, in between) --
 # not measured. Drawn gray instead of the normal line color, so it doesn't
 # look like an equally-trustworthy measured slope. Dashing is reserved for
 # the future projection alone, so the two different meanings (unmeasured
 # stretch of the past vs. guessed future) don't share one visual language.
-GAP_DASH_THRESHOLD_S = 600
+GAP_COLOR = (0.55, 0.55, 0.55)
 
 
 class Chart(Gtk.DrawingArea):
@@ -86,7 +86,7 @@ class Chart(Gtk.DrawingArea):
 
         cr.set_line_width(2)
         for prev_s, s in zip(self._samples, self._samples[1:]):
-            is_gap = (s.ts - prev_s.ts) > GAP_DASH_THRESHOLD_S
+            is_gap = (s.ts - prev_s.ts) > GAP_THRESHOLD_S
             cr.set_source_rgb(*(GAP_COLOR if is_gap else LINE_COLOR))
             cr.move_to(x_for(prev_s.ts), y_for(prev_s.percentage))
             cr.line_to(x_for(s.ts), y_for(s.percentage))

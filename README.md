@@ -13,7 +13,7 @@ The main idea, and the reason it was built: **see the whole discharge or charge 
 - The dot and the vertical line where they meet mark "now".
 - The header gives the same in numbers: `until empty: 1h 51m · on battery: 43m`.
 
-The chart starts at the last full charge. The solid line left of "now" and the dashed line to the right show at a glance how far along you are.
+The chart starts when you unplug after the last full charge; time spent sitting at 100% on the charger is not drawn. The solid line left of "now" and the dashed line to the right show at a glance how far along you are.
 
 ## Other features
 
@@ -55,7 +55,7 @@ PYTHONPATH=src python3 -m batmon
 Build the package into `dist/`:
 
 ```bash
-packaging/build-deb.sh 0.2.0
+packaging/build-deb.sh 0.2.1
 ```
 
 Pushing a `v*` tag builds both packages on GitHub Actions and publishes a release.

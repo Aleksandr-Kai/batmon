@@ -2,6 +2,10 @@ from dataclasses import replace
 
 from .upower import Sample
 
+# Two samples further apart than this have a real hole between them: nothing
+# was recorded, so whatever happened in between is unknown.
+GAP_THRESHOLD_S = 600
+
 # Centered, time-windowed (not sample-count-windowed) moving average.
 SMOOTH_WINDOW_S = 150
 

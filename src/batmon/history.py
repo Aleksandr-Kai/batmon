@@ -19,7 +19,8 @@ import sqlite3
 from pathlib import Path
 
 from .paths import DATA_DIR
-from .upower import STATE_FULLY_CHARGED, Sample
+from .upower import STATE_DISCHARGING, STATE_FULLY_CHARGED, Sample
+from .util import GAP_THRESHOLD_S
 
 DB_PATH = DATA_DIR / "history.sqlite3"
 
@@ -68,13 +69,41 @@ class History:
         ).fetchone()
         return row[0] if row else 0
 
+    def _unplugged_ts(self, full_ts: int) -> int:
+        """Walk back from a full sample to where its discharge began.
+
+        The battery can stay at 100% for a while after unplugging, so the
+        last full sample may already be some way into the discharge.
+        """
+        start_ts = full_ts
+        for ts, state in self._conn.execute(
+            "SELECT ts, state FROM samples WHERE ts <= ? ORDER BY ts DESC", (full_ts,)
+        ):
+            if state != STATE_DISCHARGING or start_ts - ts > GAP_THRESHOLD_S:
+                break
+            start_ts = ts
+        return start_ts
+
     def since_last_full_charge(self) -> list[Sample]:
-        start_ts = self.last_full_charge_ts()
+        start_ts = self._unplugged_ts(self.last_full_charge_ts())
 
         rows = self._conn.execute(
             "SELECT ts, percentage, state FROM samples WHERE ts >= ? ORDER BY ts ASC",
             (start_ts,),
         ).fetchall()
+
+        # Full on mains, then nothing recorded for a while: the battery was
+        # just sitting at 100% on the charger (upowerd logs only changes, and
+        # this app may not have been running). Joining that sample to the
+        # first one after unplugging would draw hours of slow discharge that
+        # never happened, so start from the first sample after the hole.
+        if (
+            len(rows) > 1
+            and rows[0][2] != STATE_DISCHARGING
+            and rows[1][0] - rows[0][0] > GAP_THRESHOLD_S
+        ):
+            rows = rows[1:]
+
         return [
             Sample(ts=ts, percentage=pct, state=state, time_to_empty=0, time_to_full=0)
             for ts, pct, state in rows
